@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Heatbound — Jukka/Siri ABO R18 Demo</title>
+<style>
+  :root{
+    --bg:#120b14;--panel:#211527;--panel2:#2c1b35;--text:#f7eafa;--muted:#c8abc9;
+    --accent:#ff7bbf;--accent2:#b58cff;--danger:#ff5f87;--good:#7dffc8;
+    --line:rgba(255,255,255,.14);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:
+      radial-gradient(circle at top left, rgba(255,123,191,.18), transparent 35%),
+      radial-gradient(circle at bottom right, rgba(181,140,255,.16), transparent 40%),
+      var(--bg);
+    color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,"Noto Sans SC",sans-serif;
+    line-height:1.65;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:22px}
+  header{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  h1{font-size:25px;margin:0;letter-spacing:.4px}
+  .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:4px 8px;border-radius:999px}
+  .grid{display:grid;grid-template-columns:280px 1fr;gap:16px}
+  @media(max-width:800px){.grid{grid-template-columns:1fr}}
+  .card{background:rgba(33,21,39,.88);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 34px rgba(0,0,0,.26)}
+  .side{padding:16px;position:sticky;top:14px;height:max-content}
+  .main{padding:20px}
+  .stat{margin:12px 0}
+  .stat label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:5px}
+  .bar{height:10px;background:#130b16;border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .fill{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:999px;transition:.35s}
+  .fill.danger{background:linear-gradient(90deg,var(--danger),#ffb36d)}
+  .fill.good{background:linear-gradient(90deg,#58ffc4,var(--accent2))}
+  .meta{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+  .scene-title{font-size:20px;margin:0 0 12px}
+  .text{white-space:pre-wrap;font-size:16px}
+  .choices{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  button{
+    background:linear-gradient(180deg,rgba(255,123,191,.22),rgba(181,140,255,.18));
+    color:var(--text);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:11px 13px;
+    font-size:14px;cursor:pointer;transition:.2s; text-align:left;
+  }
+  button:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.45);background:linear-gradient(180deg,rgba(255,123,191,.34),rgba(181,140,255,.25))}
+  .smallbtn{font-size:12px;padding:8px 10px}
+  .log{max-height:180px;overflow:auto;font-size:12px;color:#d8bddb;background:rgba(0,0,0,.16);border-radius:12px;padding:10px;margin-top:10px}
+  .pill{display:inline-block;margin:4px 6px 0 0;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12px;color:var(--muted)}
+  .warning{font-size:12px;color:#ffd1e6;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Heatbound — Jukka/Siri ABO R18 Demo</h1>
+    <div class="warning">Fictional adult-only interactive romance. Jukka and Siri are consenting adults.</div>
+  </div>
+  <span class="tag">single-file HTML demo</span>
+</header>
+
+<div class="grid">
+  <aside class="card side">
+    <h3 style="margin-top:0">状态</h3>
+    <div class="stat"><label><span>Jukka 欲望</span><b id="desireN">45</b></label><div class="bar"><div id="desireB" class="fill"></div></div></div>
+    <div class="stat"><label><span>敏感度</span><b id="sensN">35</b></label><div class="bar"><div id="sensB" class="fill danger"></div></div></div>
+    <div class="stat"><label><span>亲密度</span><b id="bondN">50</b></label><div class="bar"><div id="bondB" class="fill good"></div></div></div>
+    <div class="stat"><label><span>Siri 控制力</span><b id="ctrlN">65</b></label><div class="bar"><div id="ctrlB" class="fill"></div></div></div>
+    <div class="meta">
+      <div>地点：<b id="place">办公室</b></div>
+      <div>阶段：<b id="phase">热潮前奏</b></div>
+      <div style="margin-top:8px">
+        <span class="pill" id="tagA">ABO</span><span class="pill" id="tagB">slow burn</span><span class="pill" id="tagC">explicit route</span>
+      </div>
+      <button class="smallbtn" onclick="restart()" style="margin-top:14px;width:100%">重新开始</button>
+      <div class="log" id="log"></div>
+    </div>
+  </aside>
+
+  <main class="card main">
+    <h2 class="scene-title" id="title"></h2>
+    <div class="text" id="text"></div>
+    <div class="choices" id="choices"></div>
+  </main>
+</div>
+</div>
+
+<script>
+const state = {
+  desire:45, sens:35, bond:50, ctrl:65,
+  place:"办公室", phase:"热潮前奏", scene:"start",
+  flags:{kissed:false, marked:false, pregnant:false, tape:false}
+};
+
+function clamp(n){return Math.max(0,Math.min(100,n))}
+function addLog(s){
+  const box=document.getElementById("log");
+  const p=document.createElement("div"); p.textContent="• "+s;
+  box.prepend(p);
+}
+function change(d){
+  for(const k of ["desire","sens","bond","ctrl"]) if(d[k]!==undefined) state[k]=clamp(state[k]+d[k]);
+  if(d.place) state.place=d.place;
+  if(d.phase) state.phase=d.phase;
+  if(d.log) addLog(d.log);
+}
+function updateBars(){
+  for(const [k,id] of [["desire","desire"],["sens","sens"],["bond","bond"],["ctrl","ctrl"]]){
+    document.getElementById(id+"N").textContent=state[k];
+    document.getElementById(id+"B").style.width=state[k]+"%";
+  }
+  document.getElementById("place").textContent=state.place;
+  document.getElementById("phase").textContent=state.phase;
+}
+function btn(label,next,delta={}){
+  const b=document.createElement("button");
+  b.textContent=label;
+  b.onclick=()=>{ change(delta); go(next); };
+  return b;
+}
+const scenes = {
+start:{
+ title:"2:17 p.m. — 一封只有主题的邮件",
+ text:`Siri 正在办公室里审一份糟糕到近乎冒犯的合同，屏幕右上角忽然跳出一封来自 Jukka Sarasti 的邮件。
+
+主题栏只有一句话：
+
+“Come to my office. Now.”
+
+没有正文，没有解释，甚至没有礼貌性的标点。
+
+Siri 盯着那行字看了两秒，慢慢合上文件。他太了解 Jukka 了。这个漂亮、骄傲、嘴硬的 Omega 上司平时能用一个眼神把整个会议室冻住，可一旦热潮和怀孕后的敏感一起烧起来，他所有的克制都会变得摇摇欲坠。
+
+Siri 起身，穿过走廊。Jukka 的办公室门虚掩着，里面的灯光很低。`,
+ choices:[
+  ["敲门，保持表面礼貌","office_enter",{desire:5,bond:3,log:"Siri 选择先敲门。"}],
+  ["直接进去，锁门","office_lock",{desire:10,ctrl:-5,log:"Siri 直接锁上门。"}],
+  ["回复邮件：Say please.","tease_email",{desire:8,sens:4,ctrl:3,log:"Siri 用邮件逗他。"}]
+ ]},
+tease_email:{
+ title:"回信",
+ text:`Siri 没有立刻过去。他低头敲了三个字：Say please.
+
+几乎下一秒，Jukka 的回复跳出来。
+
+“Please. Now.”
+
+这一次甚至带着一点失控的急切。Siri 低笑一声，终于起身。等他推开门时，Jukka 正坐在桌沿，脸颊红得厉害，长发垂在肩头，眼神又羞又凶。`,
+ choices:[
+  ["走过去，吻他到安静","office_enter",{desire:8,bond:5,ctrl:-4}],
+  ["命令他亲口说需要什么","confess",{desire:10,sens:5,ctrl:-6}]
+ ]},
+office_enter:{
+ title:"Jukka 的办公室",
+ text:`Jukka 抬头看见 Siri 的时候，第一反应竟然是把脸转开。
+
+这让 Siri 立刻明白：情况比邮件看起来更严重。
+
+Jukka 的领口松开了两颗扣子，白皙的喉结轻轻滚动，手指紧紧抓着桌沿。他的气味已经从冷淡的香水下渗出来，甜、热、湿润，像被压抑太久的秘密。
+
+“你来得太慢了。”Jukka 低声说。
+
+Siri 走到他面前，双手撑在桌沿，把他困在自己和桌子之间：“你发邮件的时候倒是很有命令口吻。”
+
+Jukka 的耳尖红透了：“我是你的上司。”
+
+“现在？”Siri 低头贴近他的唇，“你看起来更像我的 needy Omega boss。”`,
+ choices:[
+  ["亲吻他，慢慢哄开","kiss_office",{desire:8,bond:7,sens:4,ctrl:-6,log:"Jukka 被吻到发软。"}],
+  ["让他亲口承认需要 Siri","confess",{desire:10,sens:6,bond:4,ctrl:-4}],
+  ["抱起他放到桌上","desk_scene",{desire:12,sens:5,ctrl:-10,log:"桌面上的文件被扫开。"}]
+ ]},
+office_lock:{
+ title:"锁门声",
+ text:`门锁咔哒一声扣上。
+
+Jukka 明显抖了一下。他坐在桌后，试图维持那种冷静的上司姿态，可他红透的脸和绷紧的腿已经把一切都暴露了。
+
+Siri 走近，声音低得像贴着皮肤：“你叫我来的。”
+
+Jukka 抿住唇，半晌才说：“所以你最好有用。”`,
+ choices:[
+  ["“我一向有用。”","desk_scene",{desire:12,sens:8,ctrl:-8}],
+  ["“先说你想要我怎么做。”","confess",{desire:8,bond:8,ctrl:2}],
+ ]},
+confess:{
+ title:"亲口说出来",
+ text:`Siri 没有立刻碰他，只是站得很近，让 Jukka 闻得到他身上 Alpha 的气味。
+
+“说出来。”Siri 说。
+
+Jukka 瞪着他：“你明明知道。”
+
+“我知道。”Siri 的手落在他腰侧，稳稳地扶着他，“但我想听你说。”
+
+Jukka 的脸红得几乎要烧起来。骄傲和欲望在他眼底厮杀，最后欲望赢了。他抓住 Siri 的领带，把他拉近，声音轻得像快碎掉：
+
+“我想要你。现在。不要让我等。”`,
+ choices:[
+  ["吻他，奖励他的诚实","kiss_office",{desire:8,bond:10,sens:5}],
+  ["把他抱上桌沿","desk_scene",{desire:14,sens:7,ctrl:-8}],
+ ]},
+kiss_office:{
+ title:"吻到失控",
+ text:`Siri 的吻一开始还算克制，像是在安抚一只炸毛的猫。可 Jukka 很快失去耐心，双手揪紧他的衬衫，主动张开唇，把那点可怜的体面全都吻碎。
+
+他太敏感了。Siri 的手只是从腰侧滑到大腿，他就发出一声压不住的轻哼，立刻又羞愤地咬住 Siri 的下唇。
+
+“别笑。”Jukka 警告。
+
+“我没笑。”
+
+“你心里在笑。”
+
+“我心里在想，”Siri 贴着他的耳朵说，“你今天会不会把整栋楼都叫来。”`,
+ choices:[
+  ["捂住他的嘴，继续逗他","muffled",{desire:10,sens:8,ctrl:-8}],
+  ["办公室太危险，带他回家","home_arrive",{desire:-5,bond:10,place:"家",phase:"回家后"}],
+  ["把他压到桌上","desk_scene",{desire:15,sens:8,ctrl:-12}]
+ ]},
+muffled:{
+ title:"不能让整栋楼听见",
+ text:`Jukka 的反应比 Siri 预想得还要快。
+
+他只是被按在桌沿，喉咙里就溢出一声湿热的、失控的喘息。Siri 立刻用手掌覆住他的嘴，低声警告：“安静。”
+
+Jukka 在他掌心里发抖，眼神却亮得要命。那不是抗拒，是被发现后的羞耻和兴奋混在一起。他抓住 Siri 的手腕，没有拉开，反而像是怕自己真的叫出声一样用力按住。
+
+Siri 的声音贴着他耳边落下：“你真要在办公室里被我弄到发软？”
+
+Jukka 闭了闭眼，声音被掌心闷住，只剩含糊的、热得发烫的一句：“Yes.”`,
+ choices:[
+  ["继续办公室桌面路线","desk_scene",{desire:12,sens:12,ctrl:-12}],
+  ["停下，抱他回家再继续","home_arrive",{desire:-8,bond:12,place:"家",phase:"安全地点"}]
+ ]},
+desk_scene:{
+ title:"桌面路线",
+ text:`文件被推到一边，桌面发出低低一声闷响。
+
+Siri 把 Jukka 抱上去的时候，他还试图摆出一点上司的威严，可下一秒，Siri 的手掌按住他的腰，Jukka 就彻底忘了自己刚才想说什么。热潮、怀孕后的敏感、被锁在办公室里的危险感全都拧成一股火，把他烧得眼尾发红。
+
+Siri 低声说：“最后一次确认。继续？”
+
+Jukka 抬起眼看他，声音发抖却清楚：“继续。别让我等。”
+
+接下来的几分钟，Jukka 几乎只能抓着 Siri 的肩。他被亲吻、被打开、被安抚，又被一次次逼到声音破碎。Siri 不粗暴，却足够深、足够稳，逼得他必须咬住自己的手背才不让走廊上的人听见。
+
+当第一波高潮冲上来时，Jukka 的眼神彻底失焦，湿热顺着腿根弄脏了桌沿。他羞得想躲，Siri 却把他抱得更紧。
+
+“别躲。”Siri 说，“你很漂亮。”`,
+ choices:[
+  ["办公室继续：高风险，高刺激","office_peak",{desire:15,sens:15,bond:4,ctrl:-18,phase:"办公室高潮"}],
+  ["怕被发现，转移回家","home_arrive",{desire:-6,bond:10,place:"家",phase:"回家后"}],
+  ["Siri 放慢，先照顾 Jukka 情绪","aftercare_office",{desire:-12,sens:-5,bond:15,ctrl:8}]
+ ]},
+office_peak:{
+ title:"差点被发现",
+ text:`第二次门外传来脚步声时，Jukka 已经完全说不出完整句子。
+
+Siri 只能再次捂住他的嘴，把他压在自己怀里。Jukka 的眼睛湿得厉害，整个人被快感和羞耻冲得发抖，却还抓着 Siri 不肯放。外面有人经过，鞋跟声慢慢远去，办公室里只剩两个人急促的呼吸。
+
+“你要害我们被发现。”Siri 低声说。
+
+Jukka 在他掌心里摇头，可身体却诚实得要命。Siri 稍微一动，他就几乎又要失控。
+
+最后 Siri 把他抱起来，替他扣好衣领，嗓音低哑：“回家。你今天需要床，不是办公桌。”
+
+Jukka 红着眼尾，靠在他肩上，声音小得可怜：“你最好继续。”
+
+Siri 笑了：“我会。”`,
+ choices:[
+  ["回家继续完整夜晚路线","home_arrive",{place:"家",phase:"回家后",desire:5,bond:10,ctrl:-5}],
+  ["先做办公室 aftercare","aftercare_office",{desire:-15,sens:-8,bond:18,ctrl:10}]
+ ]},
+aftercare_office:{
+ title:"办公室里的短暂 aftercare",
+ text:`Siri 没有立刻离开。
+
+他把 Jukka 抱到沙发上，用外套盖住他发软的腿，又拿纸巾和温水替他处理干净。Jukka 全程把脸埋在他肩上，嘴硬地说自己没有失控，只是“身体状态不稳定”。
+
+Siri 没拆穿他。
+
+他只是吻了吻 Jukka 的发顶：“下次别只发主题栏。”
+
+Jukka 闷声说：“那我写正文。”
+
+“写什么？”
+
+Jukka 沉默两秒，耳尖重新红起来：“写得更清楚。”
+
+Siri 低笑，把他抱得更紧。`,
+ choices:[
+  ["进入夜晚：回家","home_arrive",{place:"家",phase:"回家后",desire:5,bond:12}],
+  ["结束 demo","ending_soft",{desire:-20,sens:-10,bond:10}]
+ ]},
+home_arrive:{
+ title:"回到家",
+ text:`家门一关，Jukka 的肩膀终于彻底松下来。
+
+在办公室里压抑得太久的声音、羞耻和需求一股脑涌上来。他还没来得及脱下外套，就被 Siri 抱进卧室。这里没有走廊里的脚步声，没有会议提醒，没有同事敲门。这里只有柔软的床、低暗的灯、Siri 的手和 Jukka 再也不必忍住的声音。
+
+Jukka 坐在床边，脸颊发红，抬头看他：“现在不用捂我的嘴了。”
+
+Siri 的眼神瞬间暗下去。
+
+“不用。”他说，“今晚我要听见你。”`,
+ choices:[
+  ["温柔但深入：床上路线","bed_slow",{desire:10,bond:12,sens:8,phase:"卧室"}],
+  ["Jukka 主动骑上去","ride",{desire:16,sens:10,ctrl:-12,phase:"主动路线"}],
+  ["要求被标记","marking",{desire:14,bond:10,sens:8,ctrl:-10}]
+ ]},
+bed_slow:{
+ title:"床上路线",
+ text:`Siri 这一次慢得几乎残忍。
+
+他把 Jukka 安置在枕头间，确认他的腰、腿和微微圆起的腹部都被支撑得舒服，才俯身吻他。Jukka 一开始还想催，可每一次 Siri 的吻落下来，他的催促就少一分，最后只剩软得不像话的喘息。
+
+“你总是这样。”Jukka 低声抱怨。
+
+“哪样？”
+
+“把我弄得很丢脸。”
+
+Siri 亲吻他的指尖：“我只是让你舒服。”
+
+Jukka 的眼神湿润又不服气：“太舒服也是问题。”
+
+Siri 笑了，慢慢压近：“那今晚我们认真解决这个问题。”`,
+ choices:[
+  ["继续：多次高潮路线","multi",{desire:18,sens:18,ctrl:-18}],
+  ["Siri 先吻他的肚子","belly_kiss",{bond:18,desire:8,sens:5}],
+  ["Jukka 要求 knot","knot",{desire:20,sens:12,ctrl:-20}]
+ ]},
+ride:{
+ title:"Jukka 主动",
+ text:`Jukka 没等 Siri 安排好枕头。
+
+他直接跨坐上来，抓住 Siri 的肩膀，红着脸却毫不退缩。怀孕让他变得更敏感，也更坦率。他不再像最初那样每次都把脸藏起来；现在他会低头看着 Siri，眼神湿亮，声音发抖，却清清楚楚地说自己想要什么。
+
+“今天我来。”他说。
+
+Siri 扶住他的腰，笑意危险：“你确定？”
+
+Jukka 咬住唇，慢慢沉下去。那一瞬间，他的眼睛立刻失焦，所有骄傲都碎在一声压不住的呻吟里。
+
+Siri 的笑消失了。
+
+他低哑地说：“漂亮。”`,
+ choices:[
+  ["Jukka 骑到失控","multi",{desire:18,sens:16,ctrl:-16}],
+  ["Siri 翻身夺回主动","bed_slow",{desire:12,sens:12,ctrl:-14}],
+  ["录影带路线","tape",{desire:8,sens:8,bond:5}]
+ ]},
+belly_kiss:{
+ title:"温柔的一秒",
+ text:`Siri 低头吻了吻 Jukka 微微隆起的小腹。
+
+Jukka 瞬间安静下来。
+
+那不是色情的沉默，而是更深、更危险的东西。他低头看 Siri，眼睛忽然有点亮，像被爱意击中后不知道该怎么反应。Siri 没有笑他，只是把掌心贴在他腹侧，声音低柔：
+
+“你们都在这里。我不会弄疼你。”
+
+Jukka 的嘴唇动了动，最后只说：“我知道。”
+
+然后他把 Siri 拉上来亲吻，吻得很深，像要把感动藏进欲望里。`,
+ choices:[
+  ["温柔继续","multi",{desire:12,sens:10,bond:16}],
+  ["Jukka 小声说想被填满","knot",{desire:18,sens:14,bond:8,ctrl:-15}]
+ ]},
+multi:{
+ title:"多次高潮",
+ text:`到第三次的时候，Jukka 已经彻底放弃安静。
+
+他抓着 Siri 的手臂，长发散在枕头上，漂亮的脸因为快感而红得一塌糊涂。每一次 Siri 找准角度，他的声音都会断开，眼睛失焦，腿根发抖。湿热一次次涌出来，弄湿床单，也弄湿 Siri 的腹部和胸口。
+
+“太多了。”Jukka 喘着说。
+
+Siri 停了一瞬：“要停？”
+
+Jukka 立刻抓紧他：“不许停。”
+
+Siri 低笑，低头吻他：“那就不是太多。”
+
+Jukka 羞愤地瞪他，可下一秒又被新的快感冲散了表情。他不再遮掩，也不再假装自己不喜欢。怀孕后的敏感把他变成了彻底诚实的样子：想要时就抓住 Siri，舒服时就叫出来，濒临崩溃时就把自己交给他。
+
+Siri 爱极了这个样子。
+
+不是因为他失控，而是因为他信任。`,
+ choices:[
+  ["要求 knot me up","knot",{desire:20,sens:12,bond:8,ctrl:-18}],
+  ["停下进入 aftercare","aftercare_home",{desire:-30,sens:-20,bond:20,ctrl:15}],
+  ["Jukka 说想看录像","tape",{desire:4,sens:6,bond:6}]
+ ]},
+marking:{
+ title:"标记",
+ text:`“标记我。”Jukka 说。
+
+Siri 的动作停住。
+
+Jukka 的脸很红，却没有移开视线。他抬手碰了碰自己颈侧，那里曾经被 Siri 咬出过浅浅的痕迹，如今已经淡了。
+
+“我想要新的。”Jukka 小声说，“想让你留下来。”
+
+Siri 盯着他看了很久，最后俯身吻住他。这个吻没有戏谑，只有浓得几乎压迫的爱意。
+
+“好。”Siri 说，“但你要一直告诉我感觉。”
+
+Jukka 点头。
+
+后来的标记落在最敏感的地方，疼痛很轻，更多是热和被拥有的颤栗。Jukka 抱紧 Siri，眼睛湿润，身体在他怀里一阵阵发抖。`,
+ choices:[
+  ["标记后继续","multi",{desire:18,sens:14,bond:20,ctrl:-15}],
+  ["标记后抱着休息","aftercare_home",{desire:-20,sens:-12,bond:22}]
+ ]},
+knot:{
+ title:"Knot",
+ text:`当 Siri 的 knot 锁住时，Jukka 整个人都软了下去。
+
+那种被留在最深处的感觉让他发出一声几乎委屈的长喘，双手立刻抱住 Siri 的背。Siri 本能地想撑起身体，怕压到他，可 Jukka 却摇头，把他往下拉。
+
+“别走。”Jukka 说。
+
+“我不会。”
+
+“也别离开。”Jukka 的声音更低，带着满足后的沙哑，“就这样。整晚。”
+
+Siri 的表情软下来。他小心避开 Jukka 的腹部，把重量调整到不会让他难受的位置，却仍然足够重、足够暖，像一层牢固的保护。
+
+Jukka 闭上眼，嘴角带着一点满足的笑：“如果我梦见还在被你弄，也没关系。”
+
+Siri 低笑，吻了吻他的额头：“我的 greedy Omega。”
+
+“你的。”Jukka 困倦地纠正，“所以你负责。”`,
+ choices:[
+  ["进入清晨醒来路线","morning",{desire:-10,sens:20,bond:18,place:"家",phase:"清晨"}],
+  ["直接 aftercare","aftercare_home",{desire:-35,sens:-18,bond:20}]
+ ]},
+morning:{
+ title:"清晨",
+ text:`清晨的光从窗帘边缘漏进来时，Jukka 是被自己的身体弄醒的。
+
+他还被 Siri 抱着，Alpha 的体温从背后覆过来，手臂沉沉压在他腰侧。昨夜的 knot 已经退去，可那种深处被占满过的余韵还留着，敏感得要命。Jukka 只是轻轻动了一下，就咬住了枕头。
+
+Siri 还睡着。
+
+这很不公平。
+
+Jukka 试图转身，却被 Siri 的手臂和腿困得结结实实。那一点挣扎反而让他更敏感，湿意又开始涌出来。他红着脸，低声叫 Siri 的名字。
+
+Siri 没醒。
+
+Jukka 又羞又气，身体却诚实得厉害。等他终于失控地喘出声时，Siri 才猛地醒来，第一反应不是得意，而是紧张地问：“疼？”
+
+Jukka 眼尾通红地瞪他：“不是疼。是你太重了。”
+
+Siri 低头看了他两秒，笑意慢慢浮上来：“你喜欢。”
+
+Jukka 闭上眼：“……快点负责。”`,
+ choices:[
+  ["清晨继续","multi",{desire:18,sens:12,bond:12,ctrl:-12}],
+  ["清晨 aftercare 早餐","aftercare_home",{desire:-20,sens:-15,bond:18}]
+ ]},
+tape:{
+ title:"录像",
+ text:`录像是 Jukka 提出来的。
+
+他说得非常严肃，好像这是某种学术观察：“我想知道你看到的是什么。”
+
+真正播放回看的时候，他只坚持了十二秒就红透了。
+
+屏幕里的 Jukka 眼神涣散，声音软得不像自己，身体被快感一次次冲散，完全不是平时那个冷静、漂亮、能把下属骂到怀疑人生的上司。
+
+“关掉。”Jukka 小声说。
+
+Siri 坐在他身后，把他抱在怀里：“你说想看。”
+
+“我现在后悔了。”
+
+“你很漂亮。”
+
+“我看起来像被你弄坏了。”
+
+Siri 亲吻他的耳后：“你没有坏。你只是很快乐。”
+
+Jukka 沉默很久，最后红着脸小声说：“都是 Alpha 的错。”
+
+Siri 笑了：“我负责。”`,
+ choices:[
+  ["看完后又被自己撩到","bed_slow",{desire:15,sens:12,bond:8}],
+  ["保存录像，进入 aftercare","aftercare_home",{desire:-18,sens:-8,bond:18}]
+ ]},
+aftercare_home:{
+ title:"Aftercare",
+ text:`Siri 的 aftercare 一向认真得令人恼火。
+
+他换床单，拿温水，检查 Jukka 有没有疼，替他擦掉身上的汗和湿痕，再把他包进干净柔软的被子里。Jukka 一开始还要嘴硬，说自己完全不需要被当成易碎品照顾，结果喝完半杯水就困得靠在 Siri 胸口不动了。
+
+Siri 低头吻他的发顶：“还好吗？”
+
+Jukka 闭着眼：“很好。”
+
+“累？”
+
+“你明知故问。”
+
+“疼吗？”
+
+“不疼。”Jukka 顿了顿，又补了一句，“只是很满，很软。”
+
+Siri 的手贴在他小腹上，温热而安稳：“那就睡。”
+
+Jukka 抓住他的手，不让他移开。
+
+“明天还要问我是不是你男朋友。”他说。
+
+Siri 笑了，声音贴着他的头发：“每天都问。”
+
+Jukka 满意地哼了一声，终于睡了过去。`,
+ choices:[
+  ["结局：温柔同居线","ending_soft",{bond:10,desire:-10,sens:-10}],
+  ["重新开始","start",{}]
+ ]},
+ending_soft:{
+ title:"Demo End — 温柔同居线",
+ text:`这是当前 demo 的结尾。
+
+可继续扩展的路线：
+1. 办公室高风险路线：秘书、会议、差点被发现、回家补偿。
+2. 怀孕敏感路线：日常发作、撒娇、Siri 负责、产检剧情。
+3. Sex tape 路线：回看、羞耻、收藏、再次录制。
+4. 完整 ABO 热潮路线：heat day 1–5，每天不同姿势/状态/aftercare。
+5. 恋爱剧情路线：确认关系、公开、同居、被同事发现端倪。
+
+Jukka 在 Siri 怀里睡着，脸颊还红着，却已经不再害怕自己太需要、太敏感、太“失控”。Siri 把他抱紧，像抱着一个被他亲手惯坏、也被他认真爱着的人。
+
+明天醒来，Jukka 也许又会说都是 Alpha 的错。
+
+Siri 会承认。
+
+然后继续负责。`,
+ choices:[
+  ["重新开始","start",{}]
+ ]}
+};
+
+function go(name){
+  state.scene=name;
+  const s=scenes[name];
+  document.getElementById("title").textContent=s.title;
+  document.getElementById("text").textContent=s.text;
+  const c=document.getElementById("choices"); c.innerHTML="";
+  s.choices.forEach(x=>c.appendChild(btn(x[0],x[1],x[2]||{})));
+  updateBars();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function restart(){
+  Object.assign(state,{desire:45,sens:35,bond:50,ctrl:65,place:"办公室",phase:"热潮前奏",scene:"start"});
+  document.getElementById("log").innerHTML="";
+  go("start");
+}
+go("start");
+</script>
+</body>
+</html>
